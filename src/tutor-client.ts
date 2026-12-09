@@ -4,6 +4,7 @@ import {
   type TutorContext,
   type TutorMessage,
   type TutorRequest,
+  type TutorRevision,
   type TutorStreamEvent,
 } from "./tutor-types";
 
@@ -268,6 +269,7 @@ export function boundTutorHistory(
 export function makeTutorRequest(
   context: TutorContext,
   messages: readonly TutorMessage[],
+  revisions: readonly TutorRevision[] = [],
 ): TutorRequest {
   const latest = messages.at(-1);
   if (
@@ -301,6 +303,14 @@ export function makeTutorRequest(
           }
         : null,
     messages: boundTutorHistory(messages),
+    ...(revisions.length
+      ? {
+          revisions: revisions.slice(-TUTOR_LIMITS.revisionMessages).map((entry) => ({
+            question: entry.question.slice(0, TUTOR_LIMITS.revisionQuestionChars),
+            source: entry.source,
+          })),
+        }
+      : {}),
   };
 }
 
@@ -311,6 +321,7 @@ interface TutorStorage {
 
 export class TutorHistory {
   private readonly memory = new Map<string, TutorMessage[]>();
+  private readonly revisionMemory = new Map<string, TutorRevision[]>();
   persistent = true;
   constructor(private readonly storage: TutorStorage | null) {
     this.persistent = storage !== null;
@@ -349,6 +360,57 @@ export class TutorHistory {
         `interview-code.tutor.v1.${key}`,
         JSON.stringify(bounded),
       );
+    } catch {
+      this.persistent = false;
+    }
+  }
+  readRevisions(key: string): TutorRevision[] {
+    const cached = this.revisionMemory.get(key);
+    if (cached) return cached.map((revision) => ({ ...revision }));
+    try {
+      const value: unknown = JSON.parse(
+        this.storage?.getItem(`interview-code.tutor.v1.${key}.revisions`) ?? "[]",
+      );
+      const valid: TutorRevision[] = Array.isArray(value)
+        ? value.filter(
+            (item): item is TutorRevision =>
+              record(item) &&
+              typeof item.question === "string" &&
+              item.question.length <= TUTOR_LIMITS.revisionQuestionChars &&
+              typeof item.source === "string" &&
+              item.source.length <= TUTOR_LIMITS.sourceChars,
+          ).slice(-TUTOR_LIMITS.storedRevisions)
+        : [];
+      this.revisionMemory.set(key, valid);
+      return valid.map((revision) => ({ ...revision }));
+    } catch {
+      this.persistent = false;
+      return [];
+    }
+  }
+  recordRevision(key: string, question: string, source: string): void {
+    if (source.length > TUTOR_LIMITS.sourceChars) return;
+    const next = [
+      ...this.readRevisions(key),
+      {
+        question: question.slice(0, TUTOR_LIMITS.revisionQuestionChars),
+        source,
+      },
+    ].slice(-TUTOR_LIMITS.storedRevisions);
+    this.revisionMemory.set(key, next);
+    try {
+      this.storage?.setItem(
+        `interview-code.tutor.v1.${key}.revisions`,
+        JSON.stringify(next),
+      );
+    } catch {
+      this.persistent = false;
+    }
+  }
+  clearRevisions(key: string): void {
+    this.revisionMemory.set(key, []);
+    try {
+      this.storage?.setItem(`interview-code.tutor.v1.${key}.revisions`, "[]");
     } catch {
       this.persistent = false;
     }

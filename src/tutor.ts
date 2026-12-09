@@ -255,7 +255,12 @@ export function createTutor(options: TutorOptions): TutorWidget {
       TUTOR_LIMITS.timeoutMs + 5_000,
     );
     try {
-      const payload = makeTutorRequest(context, response.messages);
+      // Capture code once per submitted tutor question, not on each keystroke.
+      // Read older versions before recording this turn, so a follow-up can
+      // compare the new source with the code previously discussed.
+      const revisions = history.readRevisions(response.key);
+      const payload = makeTutorRequest(context, response.messages, revisions);
+      history.recordRevision(response.key, text, context.source);
       const result = await fetch(options.endpoint ?? "/api/tutor", {
         method: "POST",
         headers: {
@@ -565,6 +570,7 @@ export function createTutor(options: TutorOptions): TutorWidget {
     active = undefined;
     messages = [];
     history.write(contextKey, messages);
+    history.clearRevisions(contextKey);
     retryText = undefined;
     retry.hidden = true;
     setBusy(false);

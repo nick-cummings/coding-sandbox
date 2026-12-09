@@ -384,6 +384,57 @@ test("new conversation clears only the active exercise and language", async ({
   await expect(panel(page)).toContainText("Answer: Keep this TS conversation");
 });
 
+
+test("tutor tracks code changes across questions, reloads and isolates exercise conversations", async ({ page }) => {
+  const requests = await mockReplies(page, (req) => "Reviewed: " + (req.messages.at(-1)?.text ?? ""));
+  await page.goto("/");
+  const before = `function isPalindrome(text: string): boolean {
+  const cleaned = text.replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+  for (let i = 0; i <= Math.floor(cleaned.length / 2); i++) {
+    if (cleaned.at(i) !== cleaned.at(-(i + 1))) return false;
+  }
+  return true;
+}`;
+  const after = before.replace("i <= Math.floor", "i < Math.floor");
+  await page.locator("#exercise-select").selectOption("valid-palindrome");
+  await replaceDraft(page, before);
+  await openTutor(page);
+  await ask(page, "Why the extra comparison?");
+  await expect(panel(page)).toContainText("Reviewed: Why the extra comparison?");
+  expect(requests[0]?.revisions).toBeUndefined();
+  await replaceDraft(page, after);
+  await ask(page, "How about now?");
+  await expect(panel(page)).toContainText("Reviewed: How about now?");
+  expect(requests[1]?.source).toBe(after);
+  expect(requests[1]?.revisions).toEqual([
+    { question: "Why the extra comparison?", source: before },
+  ]);
+  await page.reload();
+  await openTutor(page);
+  await ask(page, "Have I changed anything else?");
+  await expect(panel(page)).toContainText("Reviewed: Have I changed anything else?");
+  expect(requests[2]?.revisions).toEqual([
+    { question: "Why the extra comparison?", source: before },
+    { question: "How about now?", source: after },
+  ]);
+  await page.locator("#exercise-select").selectOption("fizzbuzz");
+  await ask(page, "Separate problem?");
+  await expect(panel(page)).toContainText("Reviewed: Separate problem?");
+  expect(requests[3]?.revisions).toBeUndefined();
+  await page.locator("#exercise-select").selectOption("valid-palindrome");
+  await ask(page, "Back to the original?");
+  await expect(panel(page)).toContainText("Reviewed: Back to the original?");
+  expect(requests[4]?.revisions?.map((r) => r.question)).toEqual([
+    "Why the extra comparison?",
+    "How about now?",
+    "Have I changed anything else?",
+  ]);
+  await panel(page).getByRole("button", { name: "New conversation", exact: true }).click();
+  await ask(page, "Fresh start?");
+  await expect(panel(page)).toContainText("Reviewed: Fresh start?");
+  expect(requests[5]?.revisions).toBeUndefined();
+});
+
 test("stream chunks appear progressively and Stop cancels without blocking the next question", async ({
   page,
 }) => {
