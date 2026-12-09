@@ -5,7 +5,7 @@ import type {
   ResponseOutputItem,
   ResponseStreamEvent,
 } from "openai/resources/responses/responses";
-import { exercises, type Exercise } from "../src/exercises";
+import { exercises, type Exercise } from "../src/exercises.js";
 import {
   TUTOR_LIMITS,
   type TutorCitation,
@@ -13,7 +13,7 @@ import {
   type TutorRequest,
   type TutorRunSnapshot,
   type TutorStreamEvent,
-} from "../src/tutor-types";
+} from "../src/tutor-types.js";
 
 export const TUTOR_MODEL = "gpt-6-luna";
 

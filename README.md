@@ -36,7 +36,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The production build type-checks the application, server, tests, and config under strict TypeScript. Unit and integration tests cover the exercise catalog, solutions, compiler diagnostics, worker runtime, async behavior, tutor request validation, prompt context, stream handling, cancellation, errors, citations and history. Browser tests use the built app and check every exercise in both languages alongside editing, navigation, persistence, cancellation, errors, mobile layout and the tutor interaction flows. Automated tutor tests mock the provider, so they are deterministic and do not spend API credits. Set `BASE_URL` to an existing deployment to run the same browser suite against it; live model responses and web-search citations are verified separately.
+The production build type-checks the application, server, tests, and config under strict TypeScript. Unit and integration tests cover the exercise catalog, solutions, compiler diagnostics, worker runtime, async behavior, tutor request validation, prompt context, stream handling, cancellation, errors, citations and history. A packaging regression test also compiles and loads the endpoint in plain Node ESM to verify production module resolution. Browser tests use the built app and check every exercise in both languages alongside editing, navigation, persistence, cancellation, errors, mobile layout and the tutor interaction flows. Automated tutor tests mock the provider, so they are deterministic and do not spend API credits. Set `BASE_URL` to an existing deployment to run the same browser suite against it; live model responses and web-search citations are verified separately.
 
 ## Execution model
 

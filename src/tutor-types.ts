@@ -1,5 +1,5 @@
-import type { Language } from "./exercises";
-import type { RunStatus } from "./runner-types";
+import type { Language } from "./exercises.js";
+import type { RunStatus } from "./runner-types.js";
 
 export interface TutorMessage {
   role: "user" | "assistant";

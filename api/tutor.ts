@@ -1,4 +1,4 @@
-import { createTutorHandler, methodNotAllowed } from "../server/tutor";
+import { createTutorHandler, methodNotAllowed } from "../server/tutor.js";
 
 export const POST = createTutorHandler();
 export const GET = methodNotAllowed;
