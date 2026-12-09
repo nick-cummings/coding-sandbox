@@ -302,7 +302,7 @@ test("new revisions distinguish edited code from the tutor's earlier analysis", 
   assert(Array.isArray(parameters.input));
   const fresh = parameters.input.at(-2);
   assert(fresh && "content" in fresh && typeof fresh.content === "string");
-  const context = JSON.parse(fresh.content.split("\\n").slice(1).join("\\n")) as {
+  const context = JSON.parse(fresh.content.split("\n").slice(1).join("\n")) as {
     editor: { source: string };
     revisionHistory: {
       snapshots: { question: string; source: string }[];
@@ -314,8 +314,8 @@ test("new revisions distinguish edited code from the tutor's earlier analysis", 
   assert.deepEqual(context.revisionHistory.snapshots, [
     { question: "Why am I checking an extra pair?", source: oldSource },
   ]);
-  assert.match(context.revisionHistory.changesSincePreviousQuestion, /-.*i <= Math\\.floor/);
-  assert.match(context.revisionHistory.changesSincePreviousQuestion, /\\+.*i < Math\\.floor/);
+  assert.match(context.revisionHistory.changesSincePreviousQuestion, /-.*i <= Math\.floor/);
+  assert.match(context.revisionHistory.changesSincePreviousQuestion, /\+.*i < Math\.floor/);
   assert.equal(context.revisionHistory.changesSinceEarlierDistinctDraft, null);
   assert.deepEqual(parameters.input.slice(0, -2), [
     { role: "user", content: "Why am I checking an extra pair?" },
@@ -338,7 +338,7 @@ test("unchanged drafts and earlier distinct revisions are labeled accurately", (
   assert(Array.isArray(parameters.input));
   const latest = parameters.input.at(-2);
   assert(latest && "content" in latest && typeof latest.content === "string");
-  const context = JSON.parse(latest.content.split("\\n").slice(1).join("\\n")) as {
+  const context = JSON.parse(latest.content.split("\n").slice(1).join("\n")) as {
     revisionHistory: {
       changesSincePreviousQuestion: string;
       changesSinceEarlierDistinctDraft: string | null;
@@ -346,7 +346,7 @@ test("unchanged drafts and earlier distinct revisions are labeled accurately", (
   };
   assert.match(context.revisionHistory.changesSincePreviousQuestion, /No code edits/);
   assert.match(context.revisionHistory.changesSinceEarlierDistinctDraft ?? "", /-const a = 1/);
-  assert.match(context.revisionHistory.changesSinceEarlierDistinctDraft ?? "", /\\+const a = 2/);
+  assert.match(context.revisionHistory.changesSinceEarlierDistinctDraft ?? "", /\+const a = 2/);
 });
 
 test("revision request validation rejects forged fields, excessive drafts and oversized snapshots", () => {

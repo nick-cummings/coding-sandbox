@@ -80,11 +80,11 @@ async function check(): Promise<void> {
   });
   assert.equal(revisionResponse.status, 200);
   const revisionEvents: TutorStreamEvent[] = (await revisionResponse.text())
-    .split(/\\r?\\n\\r?\\n/)
+    .split(/\r?\n\r?\n/)
     .flatMap((block) => {
-      const data = block.split(/\\r?\\n/)
+      const data = block.split(/\r?\n/)
         .filter((line) => line.startsWith("data:"))
-        .map((line) => line.slice(5).trimStart()).join("\\n");
+        .map((line) => line.slice(5).trimStart()).join("\n");
       return data ? [JSON.parse(data) as TutorStreamEvent] : [];
     });
   const revisionError = revisionEvents.find((event) => event.type === "error");
