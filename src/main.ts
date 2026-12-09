@@ -2,10 +2,11 @@ import "./styles.css";
 import { basicSetup } from "codemirror";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { indentWithTab } from "@codemirror/commands";
+import { indentWithTab, isolateHistory } from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { exercises, type Exercise, type Language } from "./exercises.ts";
+import { formatCode } from "./format.ts";
 import { runCode, type RunnerEvent } from "./runner.ts";
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -91,6 +92,8 @@ const themeSlot = new Compartment();
 const picker = element<HTMLSelectElement>("exercise-select");
 const previous = element<HTMLButtonElement>("back");
 const next = element<HTMLButtonElement>("forward");
+const formatButton = element<HTMLButtonElement>("format");
+const formatStatus = element("format-status");
 const runButton = element<HTMLButtonElement>("run");
 const checkButton = element<HTMLButtonElement>("check");
 const stopButton = element<HTMLButtonElement>("stop");
@@ -110,6 +113,7 @@ let index = Math.max(
 );
 let language: Language = read("language") === "js" ? "js" : "ts";
 let editor: EditorView;
+let formatRevision = 0;
 let generation = 0;
 let running: ReturnType<typeof runCode> | undefined;
 
@@ -127,6 +131,48 @@ function saveDraft(): void {
     ? "Draft saved on this device"
     : "Draft kept in this tab";
 }
+function resetFormat(): void {
+  formatRevision++;
+  formatButton.disabled = false;
+  formatStatus.textContent = "";
+  delete formatStatus.dataset.kind;
+}
+async function formatDraft(): Promise<void> {
+  const revision = formatRevision;
+  const { doc, selection } = editor.state;
+  editor.focus();
+  formatButton.disabled = true;
+  formatStatus.textContent = "Formatting…";
+  delete formatStatus.dataset.kind;
+  try {
+    const source = doc.toString();
+    const { formatted, cursorOffset } = await formatCode(
+      source,
+      language,
+      selection.main.head,
+    );
+    if (revision !== formatRevision) return;
+    if (formatted === source) {
+      formatStatus.textContent = "Already formatted.";
+      return;
+    }
+    editor.dispatch({
+      changes: { from: 0, to: doc.length, insert: formatted },
+      selection: { anchor: cursorOffset },
+      annotations: isolateHistory.of("full"),
+    });
+    formatStatus.textContent = "Formatted with Prettier.";
+  } catch (error: unknown) {
+    if (revision !== formatRevision) return;
+    const detail =
+      error instanceof Error ? error.message.split("\n")[0] : String(error);
+    formatStatus.textContent = "Couldn’t format this draft. " + detail;
+    formatStatus.dataset.kind = "error";
+  } finally {
+    if (revision === formatRevision) formatButton.disabled = false;
+  }
+}
+formatButton.onclick = () => void formatDraft();
 function theme(): "dark" | "light" {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
@@ -163,7 +209,10 @@ function stateForExercise(): EditorState {
         autocapitalize: "off",
       }),
       EditorView.updateListener.of((update) => {
-        if (update.docChanged) saveDraft();
+        if (update.docChanged) {
+          resetFormat();
+          saveDraft();
+        }
       }),
     ],
   });
@@ -215,6 +264,7 @@ function showProgress(): void {
   }
 }
 function showLanguage(): void {
+  resetFormat();
   languageSelect.value = language;
   element("file-name").textContent = "solution." + language;
   element("solution").textContent = current().solution[language];

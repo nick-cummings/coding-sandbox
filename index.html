@@ -135,14 +135,24 @@
                 ><span data-icon="code"></span
                 ><span id="file-name">solution.ts</span></span
               >
-              <div class="language-picker">
-                <select id="language-select" aria-label="Editor language">
-                  <option value="ts">TypeScript</option>
-                  <option value="js">JavaScript</option></select
-                ><span data-icon="down"></span>
+              <div class="editor-tools">
+                <button
+                  id="format"
+                  class="secondary"
+                  title="Format with Prettier"
+                >
+                  Format
+                </button>
+                <div class="language-picker">
+                  <select id="language-select" aria-label="Editor language">
+                    <option value="ts">TypeScript</option>
+                    <option value="js">JavaScript</option></select
+                  ><span data-icon="down"></span>
+                </div>
               </div>
             </div>
             <div id="editor"></div>
+            <p id="format-status" role="status"></p>
             <div class="editor-actions">
               <div class="controls">
                 <button id="run" class="action primary">

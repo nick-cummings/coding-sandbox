@@ -6,9 +6,120 @@ async function openWorkspace(page: Page): Promise<void> {
   await expect(page.locator("#editor .cm-content")).toBeEditable();
 }
 async function typeScript(page: Page, source: string): Promise<void> {
-  await page.locator("#editor .cm-content").fill(source);
+  const editor = page.locator("#editor .cm-content");
+  await editor.press("ControlOrMeta+a");
+  await editor.press("Backspace");
+  await page.keyboard.insertText(source);
 }
 const output = (page: Page) => page.locator("#console-output");
+
+test("Format applies Prettier defaults in both languages, saves drafts and supports undo", async ({
+  page,
+}) => {
+  await openWorkspace(page);
+  const language = page.getByRole("combobox", { name: "Editor language" });
+  const format = page.getByRole("button", { name: "Format", exact: true });
+  const editor = page.locator("#editor .cm-content");
+  const lines = editor.locator(".cm-line");
+  const js = "const greet=(name)=>{return 'Hi, '+name}";
+  const ts = "function label(value:number):string{return 'n='+value}";
+  const formattedJs = [
+    "const greet = (name) => {",
+    '  return "Hi, " + name;',
+    "};",
+    "",
+  ];
+  const formattedTs = [
+    "function label(value: number): string {",
+    '  return "n=" + value;',
+    "}",
+    "",
+  ];
+
+  await language.selectOption("js");
+  await typeScript(page, js);
+  await format.click();
+  await expect.poll(() => lines.allTextContents()).toEqual(formattedJs);
+  await editor.press("ControlOrMeta+z");
+  await expect.poll(() => lines.allTextContents()).toEqual([js]);
+  await format.click();
+  await expect.poll(() => lines.allTextContents()).toEqual(formattedJs);
+
+  await language.selectOption("ts");
+  await typeScript(page, ts);
+  await format.click();
+  await expect.poll(() => lines.allTextContents()).toEqual(formattedTs);
+  await page.reload();
+  await expect.poll(() => lines.allTextContents()).toEqual(formattedTs);
+  await language.selectOption("js");
+  await expect.poll(() => lines.allTextContents()).toEqual(formattedJs);
+});
+
+test("Format reports invalid syntax and keeps the original draft editable", async ({
+  page,
+}) => {
+  await openWorkspace(page);
+  const invalid = "const unfinished: string =";
+  const format = page.getByRole("button", { name: "Format", exact: true });
+  const lines = page.locator("#editor .cm-line");
+  await typeScript(page, invalid);
+  await format.click();
+  await expect(page.locator("#format-status")).toBeVisible();
+  await expect(page.locator("#format-status")).toContainText(
+    /couldn.t format/i,
+  );
+  await expect.poll(() => lines.allTextContents()).toEqual([invalid]);
+  await typeScript(page, invalid + "'fixed'");
+  await format.click();
+  await expect
+    .poll(() => lines.allTextContents())
+    .toEqual(['const unfinished: string = "fixed";', ""]);
+});
+
+test("a delayed Format cannot overwrite a different exercise's draft", async ({
+  page,
+}) => {
+  await openWorkspace(page);
+  const format = page.getByRole("button", { name: "Format", exact: true });
+  const picker = page.locator("#exercise-select");
+  const lines = page.locator("#editor .cm-line");
+  const first = "const first=1";
+  const second = "const second=2";
+  await picker.selectOption("fizzbuzz");
+  await typeScript(page, first);
+
+  // Hold the on-demand formatter until the user has switched exercises.
+  let releaseScripts = (): void => {};
+  const scriptsMayLoad = new Promise<void>((resolve) => {
+    releaseScripts = resolve;
+  });
+  const isScript = (url: URL): boolean => url.pathname.endsWith(".js");
+  await page.route(isScript, async (route) => {
+    await scriptsMayLoad;
+    await route.continue();
+  });
+  const loading = page.waitForRequest((request) =>
+    isScript(new URL(request.url())),
+  );
+  try {
+    await format.click();
+    await loading;
+    await picker.selectOption("binary-search");
+    await typeScript(page, second);
+  } finally {
+    releaseScripts();
+  }
+  // The stale operation has no visible success indicator. Let all of its
+  // lazy imports settle before checking for edits to either draft.
+  await page.waitForLoadState("networkidle");
+  await expect.poll(() => lines.allTextContents()).toEqual([second]);
+  await format.click();
+  await expect
+    .poll(() => lines.allTextContents())
+    .toEqual(["const second = 2;", ""]);
+  await picker.selectOption("fizzbuzz");
+  await expect.poll(() => lines.allTextContents()).toEqual([first]);
+});
 
 test("exercise navigation, saved drafts, language choice and theme persist across reloads", async ({
   page,
@@ -155,7 +266,11 @@ test("narrow screens keep navigation, editing, and output usable without page ov
   await page.locator("#exercise-select").selectOption("bubble-sort");
   await expect(page.locator("#problem-title")).toContainText(/bubble sort/i);
   await page.locator("#language-select").selectOption("js");
-  await typeScript(page, 'console.log("mobile run")');
+  await typeScript(page, "console.log('mobile run')");
+  await page.getByRole("button", { name: "Format", exact: true }).click();
+  await expect(page.locator("#editor .cm-line").first()).toHaveText(
+    'console.log("mobile run");',
+  );
   await page.locator("#run").click();
   await expect(output(page)).toContainText("mobile run");
   expect(
