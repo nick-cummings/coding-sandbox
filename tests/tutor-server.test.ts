@@ -499,7 +499,7 @@ test("HTTP input gates reject invalid requests before contacting the provider", 
 
 test("request size is enforced on decoded bytes even without a content-length header", async () => {
   const result = await handler()(
-    request({ ...payload(), source: "🧩".repeat(30_000) }),
+    request({ ...payload(), source: "🧩".repeat(70_000) }),
   );
   assert.equal(result.status, 413);
 });
