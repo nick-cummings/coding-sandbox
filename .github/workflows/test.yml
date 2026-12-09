@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -21,3 +21,10 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # This makes one inexpensive real-model request on main to ensure that the
+      # production tutor can read the exact reference solution (not just hints).
+      - name: Production reference-aware tutor smoke
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: node --import tsx tests/tutor-live-smoke.ts
+        env:
+          TUTOR_URL: https://coding-sandbox-seven.vercel.app/api/tutor
