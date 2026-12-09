@@ -316,6 +316,64 @@ test("history ignores corrupt data, handles storage quota errors, and keeps the 
   assert.equal(history.persistent, false);
 });
 
+
+test("editor snapshots persist per exercise/language, survive reload and keep defensive copies", () => {
+  const db = new Map<string, string>();
+  const storage = {
+    getItem: (key: string): string | null => db.get(key) ?? null,
+    setItem: (key: string, value: string): void => { db.set(key, value); },
+  };
+  const first = new TutorHistory(storage);
+  const tsKey = TutorHistory.key(context);
+  const jsKey = TutorHistory.key({ ...context, language: "js" });
+  first.recordRevision(tsKey, "Before changing loop?", "for (let i = 0; i <= half; i++) {}");
+  first.recordRevision(tsKey, "How about now?", "for (let i = 0; i < half; i++) {}");
+  first.recordRevision(jsKey, "Separate JS question", "let js = true;");
+  const revisions = first.readRevisions(tsKey);
+  assert.equal(revisions.length, 2);
+  revisions[0]!.source = "external modification";
+  assert.match(first.readRevisions(tsKey)[0]!.source, /<= half/);
+  const restored = new TutorHistory(storage);
+  assert.deepEqual(restored.readRevisions(tsKey), first.readRevisions(tsKey));
+  assert.deepEqual(restored.readRevisions(jsKey), [
+    { question: "Separate JS question", source: "let js = true;" },
+  ]);
+  assert.deepEqual(restored.readRevisions("another.ts"), []);
+  restored.clearRevisions(tsKey);
+  assert.deepEqual(new TutorHistory(storage).readRevisions(tsKey), []);
+  assert.equal(new TutorHistory(storage).readRevisions(jsKey).length, 1);
+});
+
+test("revision snapshots are bounded, tolerate corrupt storage and remain usable without storage", () => {
+  const history = new TutorHistory(null);
+  for (let i = 0; i < 10; i++) history.recordRevision("fizzbuzz.ts", "Question " + i, "source " + i);
+  assert.equal(history.readRevisions("fizzbuzz.ts").length, TUTOR_LIMITS.storedRevisions);
+  assert.equal(history.readRevisions("fizzbuzz.ts")[0]?.question, "Question 6");
+  const bad = new TutorHistory({
+    getItem: () => '[{"question":"bad","source":4},{"question":"good","source":"ok"}]',
+    setItem: () => { throw new Error("Storage blocked"); },
+  });
+  assert.deepEqual(bad.readRevisions("fizzbuzz.ts"), [{ question: "good", source: "ok" }]);
+  bad.recordRevision("fizzbuzz.ts", "another", "source");
+  assert.equal(bad.persistent, false);
+  assert.equal(bad.readRevisions("fizzbuzz.ts").length, 2);
+  bad.clearRevisions("fizzbuzz.ts");
+  assert.deepEqual(bad.readRevisions("fizzbuzz.ts"), []);
+});
+
+test("new tutor requests include only bounded previous source snapshots without mutating history", () => {
+  const revisions = Array.from({ length: 6 }, (_, i) => ({
+    question: "review " + i,
+    source: "const n = " + i + ";",
+  }));
+  const request = makeTutorRequest(context, [{ role: "user", text: "How about now?" }], revisions);
+  assert.deepEqual(request.revisions, revisions.slice(-TUTOR_LIMITS.revisionMessages));
+  assert.deepEqual(request.messages, [{ role: "user", text: "How about now?" }]);
+  request.revisions![0]!.source = "changed";
+  assert.equal(revisions[3]!.source, "const n = 3;");
+  assert.equal(makeTutorRequest(context, [{ role: "user", text: "First question" }]).revisions, undefined);
+});
+
 test("history obeys total and per-message limits and starts at a user turn", () => {
   const history: TutorMessage[] = Array.from({ length: 30 }, (_, index) => ({
     role: index % 2 === 0 ? "user" : "assistant",

@@ -6,6 +6,12 @@ export interface TutorMessage {
   text: string;
 }
 
+/** A source snapshot taken when a user submitted an earlier tutor question. */
+export interface TutorRevision {
+  question: string;
+  source: string;
+}
+
 export interface TutorRunSnapshot {
   exerciseId: string;
   language: Language;
@@ -31,6 +37,8 @@ export interface TutorRequest {
   source: string;
   latestRun: TutorRunSnapshot | null;
   messages: TutorMessage[];
+  /** Optional for compatibility with existing browser clients. */
+  revisions?: TutorRevision[];
 }
 
 export interface TutorCitation {
@@ -53,7 +61,10 @@ export const TUTOR_LIMITS = {
   messageChars: 8_000,
   historyMessages: 20,
   historyChars: 32_000,
-  requestBytes: 110_000,
+  revisionMessages: 3,
+  storedRevisions: 4,
+  revisionQuestionChars: 500,
+  requestBytes: 210_000,
   responseChars: 24_000,
   timeoutMs: 90_000,
 } as const;
