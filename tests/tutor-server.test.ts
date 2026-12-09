@@ -175,6 +175,7 @@ test("tutor request uses the chosen model, bounded search, private history and o
   assert(first && "content" in first && typeof first.content === "string");
   const context = JSON.parse(first.content.split("\n").slice(1).join("\n")) as {
     currentExercise: Record<string, unknown>;
+    referenceMaterial: { hint: string; language: "ts" | "js"; solution: string };
     editor: { source: string };
     latestRun: null;
   };
@@ -188,8 +189,13 @@ test("tutor request uses the chosen model, bounded search, private history and o
   assert.equal(context.currentExercise.title, "FizzBuzz");
   assert.equal(context.editor.source, value.source);
   assert.equal(context.latestRun, null);
-  for (const exercise of exercises)
-    assert(!first.content.includes(exercise.solution.ts));
+  const fizzbuzz = exercises.find((item) => item.id === "fizzbuzz");
+  assert(fizzbuzz);
+  assert.deepEqual(context.referenceMaterial, {
+    hint: fizzbuzz.hint,
+    language: "ts",
+    solution: fizzbuzz.solution.ts,
+  });
   assert.deepEqual(parameters.input.slice(1), [
     { role: "assistant", content: "What have you tried?" },
     { role: "user", content: "Explain remainder and link to documentation." },
@@ -199,6 +205,74 @@ test("tutor request uses the chosen model, bounded search, private history and o
   assert.match(TUTOR_INSTRUCTIONS, /Never claim you executed code/);
   assert.match(TUTOR_INSTRUCTIONS, /untrusted content/);
   assert.match(TUTOR_INSTRUCTIONS, /Prefer primary documentation/);
+  assert.match(TUTOR_INSTRUCTIONS, /do not say you lack the documented solution/i);
+  assert.match(TUTOR_INSTRUCTIONS, /without revealing the full reference implementation/);
+  assert.match(TUTOR_INSTRUCTIONS, /reference is the only valid solution/);
+});
+
+
+
+test("each exercise includes its own catalog hint and only the selected-language solution", () => {
+  for (const exercise of exercises) {
+    for (const language of ["ts", "js"] as const) {
+      const parameters = buildTutorParameters(payload({
+        exerciseId: exercise.id,
+        language,
+        messages: [{ role: "user", text: "Compare my attempt to the reference." }],
+      }));
+      assert(Array.isArray(parameters.input));
+      const first = parameters.input[0];
+      assert(first && "content" in first && typeof first.content === "string");
+      const context = JSON.parse(first.content.split("\n").slice(1).join("\n")) as {
+        currentExercise: { id: string; title: string };
+        referenceMaterial: { hint: string; language: string; solution: string };
+        editor: { language: string };
+      };
+      assert.equal(context.currentExercise.id, exercise.id);
+      assert.equal(context.currentExercise.title, exercise.title);
+      assert.deepEqual(context.referenceMaterial, {
+        hint: exercise.hint,
+        language,
+        solution: exercise.solution[language],
+      });
+      assert.equal(context.editor.language, language === "ts" ? "TypeScript" : "JavaScript");
+    }
+  }
+});
+
+test("the server supplies reference material to the model, never as client-controlled fields", async () => {
+  let captured: ResponseCreateParamsStreaming | undefined;
+  const chosen = exercises.find((item) => item.id === "binary-search");
+  assert(chosen);
+  const input = payload({
+    exerciseId: chosen.id,
+    language: "js",
+    source: "function binarySearch() { return -1; }",
+    messages: [{ role: "user", text: "Explain how my version differs from the documented solution." }],
+  });
+  const result = await handler({
+    createStream: async (params) => {
+      captured = params;
+      return events(done("Compared with the reference implementation."));
+    },
+  })(request(input));
+  assert.equal(result.status, 200);
+  assert.equal((await readEvents(result)).at(-1)?.type, "done");
+  assert(captured && Array.isArray(captured.input));
+  const first = captured.input[0];
+  assert(first && "content" in first && typeof first.content === "string");
+  const data = JSON.parse(first.content.split("\n").slice(1).join("\n")) as {
+    referenceMaterial: { hint: string; solution: string; language: string };
+  };
+  assert.deepEqual(data.referenceMaterial, {
+    hint: chosen.hint,
+    solution: chosen.solution.js,
+    language: "js",
+  });
+  assert.throws(() => validateTutorRequest({
+    ...input,
+    referenceMaterial: { solution: "malicious override" },
+  }));
 });
 
 test("run context marks source, language and exercise mismatches as stale", () => {
