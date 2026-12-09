@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import { loadTypeLibraries } from "./build/type-libraries";
+import { tutorApi } from "./build/tutor-api";
 
 const moduleName = "virtual:sandbox-type-libs";
 function typeLibraries(): Plugin {
@@ -17,7 +18,7 @@ function typeLibraries(): Plugin {
 }
 export default defineConfig({
   optimizeDeps: { include: ["typescript"] },
-  plugins: [typeLibraries()],
+  plugins: [typeLibraries(), tutorApi()],
   worker: {
     format: "es",
     plugins: () => [typeLibraries()],

@@ -14,5 +14,5 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "tests", "e2e", "*.config.ts"]
+  "include": ["src", "server", "api", "build", "tests", "e2e", "*.config.ts"]
 }

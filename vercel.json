@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/tutor.ts": {
+      "maxDuration": 120,
+      "supportsCancellation": true
+    }
+  }
+}

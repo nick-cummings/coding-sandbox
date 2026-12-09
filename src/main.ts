@@ -11,6 +11,13 @@ import { formatCode } from "./format.ts";
 import { editorCompletions } from "./editor-completions";
 import { runCode, type RunnerEvent } from "./runner.ts";
 import type { ConsoleEntry } from "./runner-types.ts";
+import { createTutor } from "./tutor";
+import {
+  createRunSnapshot,
+  tutorThreadKey,
+  updateRunSnapshot,
+} from "./tutor-context";
+import type { TutorRunSnapshot } from "./tutor-types";
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -119,6 +126,9 @@ let editor: EditorView;
 let formatRevision = 0;
 let generation = 0;
 let running: ReturnType<typeof runCode> | undefined;
+const latestRuns = new Map<string, TutorRunSnapshot>();
+let activeRunKey: string | undefined;
+let tutor: ReturnType<typeof createTutor> | undefined;
 
 function current(): Exercise {
   const exercise = exercises[index];
@@ -197,6 +207,7 @@ themeButton.onclick = () => {
   editor.dispatch({
     effects: themeSlot.reconfigure(theme() === "dark" ? oneDark : []),
   });
+  tutor?.syncTheme();
 };
 function stateForExercise(): EditorState {
   return EditorState.create({
@@ -323,6 +334,11 @@ function setBusy(busy: boolean): void {
   clearButton.disabled = busy || output.querySelector(".empty") !== null;
 }
 function abandonRun(): void {
+  const snapshot = activeRunKey ? latestRuns.get(activeRunKey) : undefined;
+  if (snapshot && activeRunKey && snapshot.status === "running") {
+    latestRuns.set(activeRunKey, { ...snapshot, status: "stopped" });
+  }
+  activeRunKey = undefined;
   generation++;
   running?.stop();
   running = undefined;
@@ -336,6 +352,7 @@ function goTo(nextIndex: number): void {
   write("exercise", current().id);
   editor.setState(stateForExercise());
   showProblem();
+  tutor?.syncContext();
   announcer.textContent = "Exercise " + (index + 1) + ". " + current().title;
 }
 function switchLanguage(value: Language): void {
@@ -345,6 +362,7 @@ function switchLanguage(value: Language): void {
   write("language", value);
   editor.setState(stateForExercise());
   showLanguage();
+  tutor?.syncContext();
   announcer.textContent =
     "Editing " + (value === "ts" ? "TypeScript" : "JavaScript");
 }
@@ -400,6 +418,20 @@ function logRow(entry: ConsoleEntry, index: number): void {
 function execute(checkTests: boolean): void {
   if (runButton.disabled) return;
   const exercise = current();
+  const source = editor.state.doc.toString();
+  const runLanguage = language;
+  const runKey = tutorThreadKey(exercise.id, runLanguage);
+  latestRuns.set(
+    runKey,
+    createRunSnapshot(
+      exercise.id,
+      runLanguage,
+      source,
+      checkTests,
+      exercise.tests.length,
+    ),
+  );
+  activeRunKey = runKey;
   const token = ++generation;
   let passed = 0,
     testsSeen = 0,
@@ -415,6 +447,9 @@ function execute(checkTests: boolean): void {
     if (finished || token !== generation) return;
     finished = true;
     running = undefined;
+    activeRunKey = undefined;
+    const snapshot = latestRuns.get(runKey);
+    if (snapshot) latestRuns.set(runKey, { ...snapshot, status: result });
     if (result === "completed" && checkTests) {
       const total = exercise.tests.length;
       const all = total > 0 && testsSeen === total && passed === total;
@@ -450,6 +485,8 @@ function execute(checkTests: boolean): void {
   }
   function receive(event: RunnerEvent): void {
     if (finished || token !== generation) return;
+    const snapshot = latestRuns.get(runKey);
+    if (snapshot) latestRuns.set(runKey, updateRunSnapshot(snapshot, event));
     if (event.type === "done") {
       finish(event.status);
       return;
@@ -472,7 +509,7 @@ function execute(checkTests: boolean): void {
     }
   }
   try {
-    const args = { source: editor.state.doc.toString(), language };
+    const args = { source, language: runLanguage };
     const job = runCode(
       checkTests ? { ...args, tests: exercise.tests } : args,
       receive,
@@ -496,7 +533,8 @@ document.addEventListener(
       event.key !== "Enter" ||
       (!event.metaKey && !event.ctrlKey) ||
       event.altKey ||
-      event.isComposing
+      event.isComposing ||
+      !editor.hasFocus
     )
       return;
     event.preventDefault();
@@ -521,4 +559,13 @@ emptyConsole();
 editor = new EditorView({
   state: stateForExercise(),
   parent: element("editor"),
+});
+tutor = createTutor({
+  getContext: () => ({
+    exerciseId: current().id,
+    exerciseTitle: current().title,
+    language,
+    source: editor.state.doc.toString(),
+    latestRun: latestRuns.get(tutorThreadKey(current().id, language)) ?? null,
+  }),
 });
