@@ -18,5 +18,17 @@ function typeLibraries(): Plugin {
 export default defineConfig({
   optimizeDeps: { include: ["typescript"] },
   plugins: [typeLibraries()],
-  worker: { format: "es", plugins: () => [typeLibraries()] },
+  worker: {
+    format: "es",
+    plugins: () => [typeLibraries()],
+    // Both editor suggestions and Run use the same cacheable compiler and declarations.
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "typescript-runtime": ["typescript"],
+          "typescript-declarations": [moduleName],
+        },
+      },
+    },
+  },
 });

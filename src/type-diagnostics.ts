@@ -1,7 +1,7 @@
 import ts from "typescript";
 
 const inputPath = "/practice.ts";
-const options: ts.CompilerOptions = {
+export const sandboxCompilerOptions: ts.CompilerOptions = {
   target: ts.ScriptTarget.ES2022,
   module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -53,7 +53,11 @@ export function createTypeChecker(libraries: Readonly<Record<string, string>>) {
       getNewLine: () => "\n",
       writeFile() {},
     };
-    const program = ts.createProgram([inputPath, ...names], options, host);
+    const program = ts.createProgram(
+      [inputPath, ...names],
+      sandboxCompilerOptions,
+      host,
+    );
     const diagnostics = [
       ...program.getSyntacticDiagnostics(input),
       ...program.getSemanticDiagnostics(input),

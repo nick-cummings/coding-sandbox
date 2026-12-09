@@ -3,10 +3,12 @@ import { basicSetup } from "codemirror";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { indentWithTab, isolateHistory } from "@codemirror/commands";
-import { javascript } from "@codemirror/lang-javascript";
+import { acceptCompletion } from "@codemirror/autocomplete";
+import { javascript, javascriptLanguage } from "@codemirror/lang-javascript";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { exercises, type Exercise, type Language } from "./exercises.ts";
 import { formatCode } from "./format.ts";
+import { editorCompletions } from "./editor-completions";
 import { runCode, type RunnerEvent } from "./runner.ts";
 import type { ConsoleEntry } from "./runner-types.ts";
 
@@ -201,8 +203,9 @@ function stateForExercise(): EditorState {
     doc: read(draftKey()) ?? current().starter[language],
     extensions: [
       basicSetup,
-      keymap.of([indentWithTab]),
+      keymap.of([{ key: "Tab", run: acceptCompletion }, indentWithTab]),
       javascript({ typescript: language === "ts" }),
+      javascriptLanguage.data.of({ autocomplete: editorCompletions(language) }),
       themeSlot.of(theme() === "dark" ? oneDark : []),
       EditorView.contentAttributes.of({
         "aria-label": "Code editor",
