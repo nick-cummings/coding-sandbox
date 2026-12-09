@@ -28,75 +28,123 @@ function startExecution(
     if (!port) return;
     const send = port.postMessage.bind(port);
     const tests = event.data;
-    const maxLength = 2400;
-    const trim = (s: string) =>
-      s.length > maxLength ? s.slice(0, maxLength - 1) + "…" : s;
+    const previewLength = 2400;
+    const rowLimit = 128 * 1024;
+    let expandedBudget = 2 * 1024 * 1024;
     let count = 0;
-    function format(
-      value: unknown,
-      nested = false,
-      seen = new Set<object>(),
-      depth = 0,
-    ): string {
-      if (typeof value === "string")
-        return nested ? trim(JSON.stringify(trim(value))) : trim(value);
-      if (typeof value === "bigint") return String(value) + "n";
-      if (typeof value === "function")
-        return "[Function " + (value.name || "anonymous") + "]";
-      if (typeof value !== "object" || value === null) return String(value);
-      if (value instanceof Error)
-        return trim(value.name + ": " + value.message);
-      if (value instanceof Date)
-        return isNaN(value.getTime()) ? "Invalid Date" : value.toISOString();
-      if (value instanceof RegExp) return String(value);
-      if (depth >= 5) return Array.isArray(value) ? "[…]" : "{…}";
-      if (seen.has(value)) return "[Circular]";
-      seen.add(value);
-      let answer: string;
-      try {
-        const array = Array.isArray(value);
-        if (value instanceof Map || value instanceof Set) {
-          const entries = [];
-          for (const item of value) {
-            if (entries.length === 20) {
-              entries.push("…");
-              break;
-            }
-            entries.push(format(item, true, seen, depth + 1));
-          }
-          return trim(
-            (value instanceof Map ? "Map" : "Set") +
-              "(" +
-              value.size +
-              ") { " +
-              entries.join(", ") +
-              " }",
-          );
+    const preview = (text: string) =>
+      text.length > previewLength
+        ? text.slice(0, previewLength - 1) + "…"
+        : text;
+
+    function render(
+      values: readonly unknown[],
+      limit: number,
+      quoteStrings = false,
+    ): { text: string; truncated: boolean } {
+      let text = "";
+      let full = false;
+      let depthLimited = false;
+      const ancestors = new Set<object>();
+      // One shared budget for all arguments and descendants. Stop traversing
+      // as soon as the next character would no longer be visible.
+      function append(fragment: string): void {
+        const room = limit - text.length;
+        if (fragment.length > room) {
+          text += fragment.slice(0, room);
+          full = true;
+        } else {
+          text += fragment;
         }
-        const fields: string[] = [];
-        let size = 0;
-        for (const key of Object.keys(value)) {
-          if (fields.length === 35 || size >= maxLength) {
-            fields.push("…");
-            break;
-          }
-          const val = format(
-            (value as Record<string, unknown>)[key],
-            true,
-            seen,
-            depth + 1,
-          );
-          const field = array ? val : JSON.stringify(trim(key)) + ": " + val;
-          fields.push(field);
-          size += field.length;
-        }
-        answer = (array ? "[" : "{") + fields.join(", ") + (array ? "]" : "}");
-      } catch {
-        answer = "[Unprintable object]";
-      } finally {
-        seen.delete(value);
       }
-      return trim(answer);
+      function quoted(value: string): void {
+        // Bound the temporary allocation even for a string full of escapes.
+        append(JSON.stringify(value.slice(0, limit - text.length + 1)));
+      }
+      function write(value: unknown, nested: boolean, depth: number): void {
+        if (full) return;
+        if (typeof value === "string") {
+          if (nested) quoted(value);
+          else append(value);
+        } else if (typeof value === "bigint") {
+          append(String(value) + "n");
+        } else if (typeof value === "function") {
+          append("[Function " + (value.name || "anonymous") + "]");
+        } else if (typeof value !== "object" || value === null) {
+          append(String(value));
+        } else if (value instanceof Error) {
+          append(value.name + ": " + value.message);
+        } else if (value instanceof Date) {
+          append(isNaN(value.getTime()) ? "Invalid Date" : value.toISOString());
+        } else if (value instanceof RegExp) {
+          append(String(value));
+        } else if (ancestors.has(value)) {
+          append("[Circular]");
+        } else if (depth >= 40) {
+          append(Array.isArray(value) ? "[…]" : "{…}");
+          depthLimited = true;
+        } else {
+          const start = text.length;
+          ancestors.add(value);
+          try {
+            if (Array.isArray(value)) {
+              append("[");
+              for (let i = 0; i < value.length && !full; i++) {
+                if (i) append(", ");
+                if (Object.hasOwn(value, i)) write(value[i], true, depth + 1);
+                else append("<empty>");
+              }
+              append("]");
+            } else if (value instanceof Map || value instanceof Set) {
+              append(
+                (value instanceof Map ? "Map" : "Set") +
+                  "(" +
+                  value.size +
+                  ") { ",
+              );
+              let first = true;
+              for (const entry of value) {
+                if (full) break;
+                if (!first) append(", ");
+                first = false;
+                write(entry, true, depth + 1);
+              }
+              append(" }");
+            } else {
+              append("{");
+              let first = true;
+              for (const key in value) {
+                if (full) break;
+                if (!Object.hasOwn(value, key)) continue;
+                if (!first) append(", ");
+                first = false;
+                quoted(key);
+                append(": ");
+                if (!full)
+                  write(
+                    (value as Record<string, unknown>)[key],
+                    true,
+                    depth + 1,
+                  );
+              }
+              append("}");
+            }
+          } catch {
+            text = text.slice(0, start);
+            append("[Unprintable object]");
+          } finally {
+            ancestors.delete(value);
+          }
+        }
+      }
+      for (let i = 0; i < values.length && !full; i++) {
+        if (i) append(" ");
+        write(values[i], quoteStrings, 0);
+      }
+      return {
+        text: full ? text.slice(0, limit - 1) + "…" : text,
+        truncated: full || depthLimited,
+      };
     }
     function log(level: Level, values: unknown[]): void {
       if (count > 150) return;
@@ -108,13 +156,17 @@ function startExecution(
         });
         return;
       }
-      const text = trim(
-        values
-          .slice(0, 30)
-          .map((v) => format(v))
-          .join(" "),
-      );
-      send({ type: "log", level, text });
+      const limit = Math.max(previewLength, Math.min(rowLimit, expandedBudget));
+      const { text, truncated } = render(values, limit);
+      const expanded = text.length > previewLength;
+      if (expanded) expandedBudget -= text.length;
+      send({
+        type: "log",
+        level,
+        text: preview(text),
+        ...(expanded ? { expandedText: text } : {}),
+        ...(truncated ? { truncated: true } : {}),
+      });
     }
     for (const level of ["log", "warn", "error", "info"] as const) {
       scope.console[level] = (...args: unknown[]) => log(level, args);
@@ -172,7 +224,7 @@ function startExecution(
     function fail(error: unknown): void {
       if (finished) return;
       finished = true;
-      send({ type: "error", text: trim(format(error)) });
+      send({ type: "error", text: render([error], previewLength).text });
       send({ type: "done", status: "error" });
     }
     scope.addEventListener("unhandledrejection", (event) => {
@@ -232,11 +284,11 @@ function startExecution(
           const passed = equal(value, test.expected);
           const detail = passed
             ? "Matched expected output."
-            : trim(
+            : preview(
                 "Expected " +
-                  format(test.expected, true) +
+                  render([test.expected], previewLength, true).text +
                   " · Received " +
-                  format(value, true),
+                  render([value], previewLength, true).text,
               );
           send({ type: "test", name: test.name, passed, detail });
         } catch (error) {
@@ -244,7 +296,7 @@ function startExecution(
             type: "test",
             name: test.name,
             passed: false,
-            detail: trim(format(error)),
+            detail: render([error], previewLength).text,
           });
         }
       });

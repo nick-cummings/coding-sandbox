@@ -8,6 +8,7 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { exercises, type Exercise, type Language } from "./exercises.ts";
 import { formatCode } from "./format.ts";
 import { runCode, type RunnerEvent } from "./runner.ts";
+import type { ConsoleEntry } from "./runner-types.ts";
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -353,11 +354,45 @@ languageSelect.onchange = () =>
 clearButton.onclick = () => emptyConsole();
 stopButton.onclick = () => running?.stop();
 
-function row(text: string, className = ""): void {
+function row(text: string, className = ""): HTMLDivElement {
   const item = document.createElement("div");
   item.className = "console-row " + className;
   item.textContent = text;
   output.append(item);
+  return item;
+}
+function logRow(entry: ConsoleEntry, index: number): void {
+  const item = row(entry.text, entry.level);
+  const { expandedText } = entry;
+  if (expandedText === undefined && !entry.truncated) return;
+
+  const tools = document.createElement("div");
+  tools.className = "console-row-controls";
+  if (expandedText !== undefined) {
+    const value = document.createElement("div");
+    value.id = "console-value-" + index;
+    value.textContent = entry.text;
+    item.replaceChildren(value);
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.textContent = "Show more";
+    toggle.setAttribute("aria-controls", value.id);
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.onclick = () => {
+      const expand = toggle.getAttribute("aria-expanded") === "false";
+      value.textContent = expand ? expandedText : entry.text;
+      toggle.setAttribute("aria-expanded", String(expand));
+      toggle.textContent = expand ? "Show less" : "Show more";
+    };
+    tools.append(toggle);
+  }
+  if (entry.truncated) {
+    const notice = document.createElement("span");
+    notice.textContent = "Output limit reached";
+    tools.append(notice);
+  }
+  item.prepend(tools);
 }
 function execute(checkTests: boolean): void {
   if (runButton.disabled) return;
@@ -417,7 +452,7 @@ function execute(checkTests: boolean): void {
       return;
     }
     if (event.type === "log") {
-      if (logCount < 250) row(event.text, event.level);
+      if (logCount < 250) logRow(event, logCount);
       else if (logCount === 250)
         row("Further console messages hidden.", "warn");
       logCount++;

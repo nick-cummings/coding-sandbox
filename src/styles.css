@@ -642,6 +642,22 @@ details pre {
 .console-row + .console-row {
   margin-top: 3px;
 }
+.console-row-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--muted);
+  font: 12px/1.6 var(--font);
+}
+.console-row-controls button {
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .test-heading {
   font-weight: 650;
 }
