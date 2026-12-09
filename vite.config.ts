@@ -1,0 +1,22 @@
+import { defineConfig, type Plugin } from "vite";
+import { loadTypeLibraries } from "./build/type-libraries";
+
+const moduleName = "virtual:sandbox-type-libs";
+function typeLibraries(): Plugin {
+  return {
+    name: "sandbox-type-libraries",
+    resolveId(id) {
+      if (id === moduleName) return "\0" + moduleName;
+    },
+    load(id) {
+      if (id === "\0" + moduleName) {
+        return "export default " + JSON.stringify(loadTypeLibraries()) + ";";
+      }
+    },
+  };
+}
+export default defineConfig({
+  optimizeDeps: { include: ["typescript"] },
+  plugins: [typeLibraries()],
+  worker: { format: "es", plugins: () => [typeLibraries()] },
+});

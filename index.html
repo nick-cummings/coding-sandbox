@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f6f8" />
+    <meta
+      name="description"
+      content="Solve interview coding exercises directly in your browser with TypeScript and JavaScript."
+    />
+    <title>Coding practice · Interview Workshop</title>
+    <script>
+      try {
+        const savedTheme = localStorage.getItem("interview-code.theme");
+        document.documentElement.dataset.theme =
+          savedTheme === "dark" ||
+          (savedTheme !== "light" &&
+            matchMedia("(prefers-color-scheme: dark)").matches)
+            ? "dark"
+            : "light";
+      } catch {
+        document.documentElement.dataset.theme = matchMedia(
+          "(prefers-color-scheme: dark)",
+        ).matches
+          ? "dark"
+          : "light";
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#problem-title">Skip to exercise</a>
+    <header class="topbar">
+      <div class="shell topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"
+            ><i></i><i></i><i></i></span
+          ><span>Interview Workshop</span>
+        </div>
+        <div class="header-actions">
+          <span class="progress"
+            ><span class="progress-track" aria-hidden="true"
+              ><i id="progress-fill"></i></span
+            ><span id="progress-label"></span
+          ></span>
+          <button
+            class="icon-button theme-toggle"
+            id="theme"
+            aria-label="Switch theme"
+            title="Switch theme"
+          ></button>
+        </div>
+      </div>
+    </header>
+    <main class="shell page">
+      <div class="page-heading">
+        <h1>Coding practice</h1>
+        <nav class="exercise-picker" aria-label="Exercise navigation">
+          <button
+            id="back"
+            class="icon-button"
+            aria-label="Previous exercise"
+            title="Previous exercise"
+          >
+            <span data-icon="left"></span>
+          </button>
+          <div class="select-wrap">
+            <span data-icon="list"></span
+            ><select
+              id="exercise-select"
+              aria-label="Choose an exercise"
+            ></select
+            ><span data-icon="down"></span>
+          </div>
+          <button
+            id="forward"
+            class="icon-button"
+            aria-label="Next exercise"
+            title="Next exercise"
+          >
+            <span data-icon="right"></span>
+          </button>
+        </nav>
+      </div>
+      <div class="columns">
+        <section class="panel problem" aria-labelledby="problem-title">
+          <div class="panel-head">
+            <span class="panel-name"
+              ><span data-icon="book"></span>Problem</span
+            >
+            <div class="problem-tools">
+              <a class="jump-editor" href="#editor">Jump to editor</a
+              ><span id="position" class="file-meta"></span>
+            </div>
+          </div>
+          <div class="problem-content">
+            <div class="metadata">
+              <span id="difficulty"></span><span id="category"></span>
+            </div>
+            <h2 id="problem-title" tabindex="-1"></h2>
+            <div id="description" class="prose"></div>
+            <section class="problem-section" id="example-section">
+              <h3>Examples</h3>
+              <div id="examples"></div>
+            </section>
+            <section class="problem-section" id="constraint-section">
+              <h3>Constraints</h3>
+              <p id="constraints" class="prose"></p>
+            </section>
+            <div class="disclosures">
+              <details id="hint-disclosure">
+                <summary>
+                  <span data-icon="bulb"></span>Hint<span
+                    class="chevron"
+                    data-icon="down"
+                  ></span>
+                </summary>
+                <p id="hint" class="prose"></p>
+              </details>
+              <details id="solution-disclosure">
+                <summary>
+                  <span data-icon="code"></span>Solution<span
+                    class="chevron"
+                    data-icon="down"
+                  ></span>
+                </summary>
+                <pre id="solution" tabindex="0"></pre>
+              </details>
+            </div>
+          </div>
+        </section>
+        <div class="workbench">
+          <section class="panel editor-panel" aria-label="Code editor">
+            <div class="panel-head editor-head">
+              <span class="panel-name"
+                ><span data-icon="code"></span
+                ><span id="file-name">solution.ts</span></span
+              >
+              <div class="language-picker">
+                <select id="language-select" aria-label="Editor language">
+                  <option value="ts">TypeScript</option>
+                  <option value="js">JavaScript</option></select
+                ><span data-icon="down"></span>
+              </div>
+            </div>
+            <div id="editor"></div>
+            <div class="editor-actions">
+              <div class="controls">
+                <button id="run" class="action primary">
+                  <span data-icon="play"></span>Run code
+                </button>
+                <button id="check" class="action secondary">
+                  <span data-icon="checklist"></span>Check tests
+                </button>
+                <button id="stop" class="action secondary" hidden>
+                  <span data-icon="stop"></span>Stop
+                </button>
+              </div>
+              <span id="shortcut" aria-hidden="true"></span>
+            </div>
+          </section>
+          <section class="panel console-panel" aria-label="Console">
+            <div class="panel-head">
+              <span class="panel-name"
+                ><span data-icon="terminal"></span>Console</span
+              >
+              <div class="console-tools">
+                <span id="status"></span
+                ><button
+                  id="clear"
+                  class="icon-button compact"
+                  aria-label="Clear console"
+                  title="Clear console"
+                  disabled
+                >
+                  <span data-icon="clear"></span>
+                </button>
+              </div>
+            </div>
+            <div
+              id="console-output"
+              class="console-output"
+              role="log"
+              aria-live="off"
+              tabindex="0"
+            ></div>
+          </section>
+          <p id="save-status" class="save-status"></p>
+        </div>
+      </div>
+      <div
+        id="announcer"
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+      ></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
