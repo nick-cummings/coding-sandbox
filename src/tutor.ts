@@ -511,7 +511,7 @@ export function createTutor(options: TutorOptions): TutorWidget {
             true,
           );
         }
-        if (isOpen && version === mountVersion) component.focusInput();
+        if (isOpen && version === mountVersion) focusComposer(component, version);
       };
       host.replaceChildren(component);
       idleStatus();
@@ -525,13 +525,24 @@ export function createTutor(options: TutorOptions): TutorWidget {
       retry.hidden = false;
     }
   }
+  function focusComposer(component: DeepChat, expectedVersion: number): void {
+    // Keyboard activation can complete after Deep Chat's first render callback.
+    // Focus on the next frame, after the launcher key event and shadow DOM mount.
+    requestAnimationFrame(() => {
+      if (destroyed || !isOpen || chat !== component || mountVersion !== expectedVersion)
+        return;
+      const input = component.shadowRoot?.getElementById("text-input");
+      if (input instanceof HTMLElement) input.focus({ preventScroll: true });
+      else component.focusInput();
+    });
+  }
   function open(): void {
     isOpen = true;
     panel.hidden = false;
     launcher.setAttribute("aria-expanded", "true");
     contextTitle();
     if (!chat) void mountChat();
-    else chat.focusInput();
+    else focusComposer(chat, mountVersion);
   }
   function close(): void {
     isOpen = false;
