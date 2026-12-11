@@ -1,10 +1,21 @@
 # Coding Sandbox
 
-A single-page practice workspace for 15 JavaScript and TypeScript exercises, from FizzBuzz and binary search to retry backoff and a bounded promise pool. The exercise picker and arrow buttons switch problems. Each problem includes examples, starter code, a hint, a reference solution, and executable checks.
+A single-page practice workspace for 17 JavaScript and TypeScript exercises: 15 algorithms/utilities plus two mini application-building projects. The exercise picker and arrow buttons switch problems. Each problem includes examples, starter code, a hint, a reference solution, and executable checks.
 
 Type a dot after an array or object to see its properties and methods, or press **Ctrl + Space** to request suggestions at the cursor. Use the arrow keys to choose a suggestion and **Enter** or **Tab** to insert it. The editor uses TypeScript’s language service for both JavaScript and TypeScript drafts.
 
 **Format** applies Prettier’s defaults to the current draft and can be undone with ⌘/Ctrl + Z. **Run code** (⌘/Ctrl + Enter) executes the editor contents. **Check tests** runs the exercise cases against the functions in the editor. The console shows output, errors, and the expected and received values for mismatches. Use **Show more** to expand a long console row. **Output limit reached** marks partial output. Drafts are saved independently for each exercise and language. Completion and theme preferences are stored in the same browser.
+
+## Application-building interview practice
+
+The exercise picker separates **Algorithms & utilities** from **Application building · 45-minute projects**. The two projects are:
+
+- **Build an issue tracker service**: Model typed issues, validate create/update operations, expose a small in-memory API, filter/query state, and protect internal data from accidental mutation.
+- **Build a site health monitor**: Implement an asynchronous service using an injected HTTP probe, normalize and de-duplicate URLs, handle failures independently, and produce a report and summary.
+
+Both contain a starter API, sample requests, detailed acceptance criteria, deterministic checks for happy paths and edge cases, plus a reference implementation. They focus on application-core logic, not puzzles. Since the sandbox intentionally has no Node server, DOM, or outbound network, the status monitor uses a mockable injected probe and the tracker uses in-memory state. For a full-app rehearsal, implement the same API in VS Code, then add an HTTP route or tiny UI.
+
+**Practice format:** Spend 5 minutes understanding the task, 5 minutes asking clarifying questions, 45 minutes implementing, and 5 minutes explaining tests, tradeoffs, and improvements. Try completing the first attempt without the AI tutor, matching the interview's no-AI rule. Potential clarifying questions include whether status 302 is healthy, how to handle duplicates/errors, and whether data survives restarts.
 
 ## Coding tutor
 

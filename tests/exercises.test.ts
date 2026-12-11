@@ -8,7 +8,7 @@ import { exercises, type Language } from "../src/exercises.ts";
 const languages: readonly Language[] = ["ts", "js"];
 
 test("catalog provides distinct identifiers and runnable starters for each exercise", () => {
-  assert.equal(exercises.length, 15);
+  assert.equal(exercises.length, 17);
   assert.equal(
     new Set(exercises.map((exercise) => exercise.id)).size,
     exercises.length,
@@ -23,6 +23,21 @@ test("catalog provides distinct identifiers and runnable starters for each exerc
     );
     for (const language of languages)
       assert.match(exercise.starter[language], /console\.log/);
+  }
+});
+
+test("application-building projects have multi-operation APIs and realistic tests", () => {
+  const projects = exercises.filter((exercise) => exercise.category === "Application building");
+  assert.deepEqual(projects.map((project) => project.id), [
+    "issue-tracker-service",
+    "site-health-monitor",
+  ]);
+  for (const project of projects) {
+    assert.ok(project.description.includes("45 min"), project.id);
+    assert.ok(project.constraints.length > 200, project.id);
+    assert.ok(project.tests.length >= 8, project.id);
+    assert.match(project.starter.ts, /interface |type /);
+    assert.ok(project.solution.ts.length > project.starter.ts.length);
   }
 });
 

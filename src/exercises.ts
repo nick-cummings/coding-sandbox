@@ -1,3 +1,5 @@
+import { applicationExercises } from "./application-exercises.js";
+
 export type Language = "ts" | "js";
 
 export interface Exercise {
@@ -1458,4 +1460,5 @@ void mapWithConcurrency([2, 3, 4], 2, async (n) => n * 2).then(values => console
       },
     ],
   },
+  ...applicationExercises,
 ];
