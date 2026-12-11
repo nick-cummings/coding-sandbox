@@ -547,11 +547,19 @@ element("shortcut").textContent = mac ? "⌘ Enter" : "Ctrl Enter";
 runButton.title = mac ? "Run code (Command+Enter)" : "Run code (Ctrl+Enter)";
 runButton.setAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter");
 
+const algorithmsGroup = document.createElement("optgroup");
+algorithmsGroup.label = "Algorithms & utilities";
+const applicationsGroup = document.createElement("optgroup");
+applicationsGroup.label = "Application building · 45-minute projects";
 for (const exercise of exercises) {
   const option = document.createElement("option");
   option.value = exercise.id;
-  picker.append(option);
+  (exercise.category === "Application building"
+    ? applicationsGroup
+    : algorithmsGroup
+  ).append(option);
 }
+picker.append(algorithmsGroup, applicationsGroup);
 showTheme();
 showProgress();
 showProblem();

@@ -126,7 +126,7 @@ test("exercise navigation, saved drafts, language choice and theme persist acros
 }) => {
   await openWorkspace(page);
   const picker = page.locator("#exercise-select");
-  await expect(picker.locator("option")).toHaveCount(15);
+  await expect(picker.locator("option")).toHaveCount(17);
   await expect(page.locator("#language-select option")).toHaveCount(2);
   await picker.selectOption("fizzbuzz");
   await typeScript(page, "const savedTs: number = 11;");
@@ -222,18 +222,18 @@ test("failed checks explain mismatches and all passing checks persist completion
   await typeScript(page, "function binarySearch() { return -1; }");
   await page.locator("#check").click();
   await expect(output(page)).toContainText(/expected/i);
-  await expect(page.locator("#progress-label")).toHaveText(/0\s*\/\s*15/);
+  await expect(page.locator("#progress-label")).toHaveText(/0\s*\/\s*17/);
   await typeScript(page, ex.solution.js);
   await page.locator("#check").click();
-  await expect(page.locator("#progress-label")).toHaveText(/1\s*\/\s*15/);
+  await expect(page.locator("#progress-label")).toHaveText(/1\s*\/\s*17/);
   await page.reload();
-  await expect(page.locator("#progress-label")).toHaveText(/1\s*\/\s*15/);
+  await expect(page.locator("#progress-label")).toHaveText(/1\s*\/\s*17/);
   await expect(page.locator("#exercise-select")).toHaveValue(ex.id);
 });
 
 for (const language of ["js", "ts"] as const satisfies readonly Language[]) {
   test(
-    "all 15 " + language + " solutions pass every check through the UI",
+    "all 17 " + language + " solutions pass every check through the UI",
     async ({ page }) => {
       test.setTimeout(240000);
       await openWorkspace(page);
@@ -252,11 +252,29 @@ for (const language of ["js", "ts"] as const satisfies readonly Language[]) {
         });
       }
       await expect(page.locator("#progress-label")).toContainText(
-        /15\s*\/\s*15/,
+        /17\s*\/\s*17/,
       );
     },
   );
 }
+
+test("application-building exercises occupy their own dropdown group", async ({ page }) => {
+  await openWorkspace(page);
+  const picker = page.locator("#exercise-select");
+  const algorithms = picker.locator('optgroup[label="Algorithms & utilities"]');
+  const projects = picker.locator('optgroup[label="Application building · 45-minute projects"]');
+  await expect(algorithms.locator("option")).toHaveCount(15);
+  await expect(projects.locator("option")).toHaveCount(2);
+  await expect(projects.locator("option").first()).toHaveAttribute("value", "issue-tracker-service");
+  await expect(projects.locator("option").last()).toHaveAttribute("value", "site-health-monitor");
+  await picker.selectOption("issue-tracker-service");
+  await expect(page.locator("#problem-title")).toHaveText("Build an issue tracker service");
+  await expect(page.locator("#category")).toHaveText("Application building");
+  await expect(page.locator("#position")).toHaveText("16 / 17");
+  await picker.selectOption("site-health-monitor");
+  await expect(page.locator("#problem-title")).toHaveText("Build a site health monitor");
+  await expect(page.locator("#position")).toHaveText("17 / 17");
+});
 
 test("narrow screens keep navigation, editing, and output usable without page overflow", async ({
   page,
